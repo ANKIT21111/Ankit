@@ -1,10 +1,11 @@
 
-import React, { useEffect, useState, useRef, Suspense, lazy } from 'react';
+import React, { useEffect, Suspense, lazy } from 'react';
 import { BrowserRouter as Router, Routes, Route, useLocation } from 'react-router-dom';
 import { motion, AnimatePresence, Variants, useScroll } from 'framer-motion';
 import Navbar from './components/layout/Navbar';
 import Footer from './components/layout/Footer';
-import CustomCursor from './components/layout/CustomCursor';
+import CookieConsent from './components/ui/CookieConsent';
+import { useReducedMotion } from './hooks/useReducedMotion';
 
 // Lazy load components for better performance
 const Hero = lazy(() => import('./pages/Hero'));
@@ -13,59 +14,19 @@ const Solutions = lazy(() => import('./pages/Solutions'));
 const Collaborate = lazy(() => import('./pages/Collaborate'));
 const PrivacyPolicy = lazy(() => import('./pages/PrivacyPolicy'));
 const TermsOfService = lazy(() => import('./pages/TermsOfService'));
-import CookieConsent from './components/ui/CookieConsent';
-import PortfolioBot from './components/ui/PortfolioBot';
+const CustomCursor = lazy(() => import('./components/layout/CustomCursor'));
+const PortfolioBot = lazy(() => import('./components/ui/PortfolioBot'));
 const Unsubscribe = lazy(() => import('./pages/Unsubscribe'));
 
-// Optimized PageLoader with CSS animations instead of Framer Motion
-// Use the style injector only once
-let loaderStyleInjected = false;
-const PageLoaderStyleInjector = () => {
-  useEffect(() => {
-    if (!loaderStyleInjected) {
-      loaderStyleInjected = true;
-      const style = document.createElement('style');
-      style.textContent = `
-        @keyframes spinLoader {
-          to { transform: rotate(360deg); }
-        }
-        @keyframes pulseLoader {
-          0%, 100% { opacity: 1; }
-          50% { opacity: 0.5; }
-        }
-        @keyframes loaderSweep {
-          0% { transform: translateX(-110%); }
-          100% { transform: translateX(110%); }
-        }
-        @media (prefers-reduced-motion: reduce) {
-          .loader-spin { animation: none !important; }
-          .loader-pulse { animation: none !important; opacity: 0.7; }
-          .loader-sweep { animation: none !important; }
-        }
-      `;
-      document.head.appendChild(style);
-    }
-  }, []);
-  return null;
-};
-
 const PageLoader = () => (
-  <>
-    <PageLoaderStyleInjector />
-    <div className="h-screen w-full flex items-center justify-center bg-[var(--bg-primary)]">
-      <div className="relative flex flex-col items-center gap-6 px-8">
-        <div className="relative">
-          <div className="w-16 h-16 border border-blue-500/20 border-t-blue-400 rounded-full loader-spin" style={{ animation: 'spinLoader 1s linear infinite' }}></div>
-          <div className="absolute inset-2 border border-purple-500/10 border-b-purple-400 rounded-full loader-spin" style={{ animation: 'spinLoader 1.8s linear infinite reverse' }}></div>
-          <div className="absolute inset-0 bg-blue-500/15 rounded-full blur-xl loader-pulse" style={{ animation: 'pulseLoader 2s ease-in-out infinite' }}></div>
-        </div>
-        <div className="w-48 h-px overflow-hidden rounded-full bg-white/10">
-          <div className="h-full w-1/2 bg-gradient-to-r from-transparent via-blue-400 to-transparent loader-sweep" style={{ animation: 'loaderSweep 1.25s ease-in-out infinite' }} />
-        </div>
-        <span className="font-mono text-[10px] uppercase tracking-[0.35em] text-[var(--text-muted)]">Warming interface</span>
-      </div>
-    </div>
-  </>
+  <div
+    className="flex h-screen w-full items-center justify-center bg-[var(--bg-primary)]"
+    role="status"
+    aria-label="Loading page"
+  >
+    <div className="h-8 w-8 animate-spin rounded-full border-2 border-blue-400/20 border-t-blue-400" />
+    <span className="sr-only">Loading page</span>
+  </div>
 );
 
 // Page transition wrapper with reduced motion support
@@ -74,22 +35,30 @@ const pageVariants: Variants = {
   animate: { 
     opacity: 1, 
     y: 0, 
-    transition: { duration: 0.3, ease: [0.22, 1, 0.36, 1] }
+    transition: { duration: 0.15, ease: [0.22, 1, 0.36, 1] }
   },
   exit: { 
     opacity: 0, 
     y: -8, 
-    transition: { duration: 0.2, ease: [0.22, 1, 0.36, 1] }
+    transition: { duration: 0.1, ease: [0.22, 1, 0.36, 1] }
   }
+};
+
+const reducedPageVariants: Variants = {
+  initial: { opacity: 1, y: 0 },
+  animate: { opacity: 1, y: 0, transition: { duration: 0 } },
+  exit: { opacity: 1, y: 0, transition: { duration: 0 } }
 };
 
 const PageTransition: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const location = useLocation();
+  const prefersReducedMotion = useReducedMotion();
+
   return (
-    <AnimatePresence mode="wait">
+    <AnimatePresence>
       <motion.div
         key={location.pathname}
-        variants={pageVariants}
+        variants={prefersReducedMotion ? reducedPageVariants : pageVariants}
         initial="initial"
         animate="animate"
         exit="exit"
@@ -184,7 +153,9 @@ const App: React.FC = () => {
         </div>
 
         {/* ═══ CUSTOM CURSOR SYSTEM ═══ */}
-        <CustomCursor />
+        <Suspense fallback={null}>
+          <CustomCursor />
+        </Suspense>
 
         {/* Main Content */}
         <div className="relative z-10 flex flex-col min-h-screen">
@@ -194,7 +165,9 @@ const App: React.FC = () => {
           </main>
           <Footer />
           <CookieConsent />
-          <PortfolioBot />
+          <Suspense fallback={null}>
+            <PortfolioBot />
+          </Suspense>
         </div>
       </div>
     </Router>
